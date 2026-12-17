@@ -333,7 +333,7 @@ func TestUpdateDockerSecret_CleansUpAfterCancellation(t *testing.T) {
 	}
 	defer func() { _ = client.Close() }()
 	driver := &SecretsDriver{dockerClient: client}
-	if err := driver.updateDockerSecret(ctx, "mysql", []byte("new")); !errors.Is(err, context.Canceled) {
+	if err := driver.updateDockerSecret(ctx, &providers.SecretInfo{DockerSecretName: "mysql"}, []byte("new")); !errors.Is(err, context.Canceled) {
 		t.Fatalf("rotation error = %v, want context.Canceled", err)
 	}
 	if !removed {
@@ -467,7 +467,7 @@ func TestUpdateDockerSecretRollsBackPartialServiceUpdateAndRetries(t *testing.T)
 	driver := &SecretsDriver{dockerClient: client}
 	secretInfo := &providers.SecretInfo{DockerSecretName: "api", ServiceNames: []string{"first-service", "second-service"}}
 
-	if err := driver.updateDockerSecret(secretInfo, []byte("rotated")); err == nil {
+	if err := driver.updateDockerSecret(context.Background(), secretInfo, []byte("rotated")); err == nil {
 		t.Fatal("first updateDockerSecret() error = nil, want injected service failure")
 	}
 	assertTestServiceSecret(t, client.services["first-id"], "old-id")
@@ -489,7 +489,7 @@ func TestUpdateDockerSecretRollsBackPartialServiceUpdateAndRetries(t *testing.T)
 		t.Fatal("partially applied secret still exists after rollback")
 	}
 
-	if err := driver.updateDockerSecret(secretInfo, []byte("rotated")); err != nil {
+	if err := driver.updateDockerSecret(context.Background(), secretInfo, []byte("rotated")); err != nil {
 		t.Fatalf("retry updateDockerSecret() error = %v", err)
 	}
 	assertTestServiceSecret(t, client.services["first-id"], "new-id-2")
@@ -522,7 +522,7 @@ func TestUpdateDockerSecretSnapshotsServiceNames(t *testing.T) {
 
 	result := make(chan error, 1)
 	go func() {
-		result <- driver.updateDockerSecret(secretInfo, []byte("rotated"))
+		result <- driver.updateDockerSecret(context.Background(), secretInfo, []byte("rotated"))
 	}()
 
 	select {
